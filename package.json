@@ -1,0 +1,23 @@
+{
+  "name": "task_tracker",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "chalk": "^6.0.1",
+    "cli-table3": "^0.6.5",
+    "inquirer": "^14.3.2"
+  }
+}
