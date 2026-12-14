@@ -6,12 +6,20 @@ import Table from 'cli-table3'
 
 //helper functions 
 
-function getTasks(task) {
+function getTasks() {
     return db.prepare('SELECT * FROM tasks').all();
 }
 
-function addTask(task) {
-    return db.prepare('INSERT INTO tasks (task) VALUES (?)').run(task);
+function addTask(task, description = null) {
+    return db
+        .prepare('INSERT INTO tasks (task, description) VALUES (?, ?)')
+        .run(task, description);
+}
+
+function updateTask(id, task, description = null) {
+    return db
+        .prepare('UPDATE tasks SET task =? , description = ? WHERE id =?')
+        .run(task, description, id);
 }
 
 function CompleteTask(id) {
@@ -35,8 +43,11 @@ const mainMenu = async () => {
             message: 'What would you like to do?',
             choices: [
                 'Add a task',
+                'Update a task',
                 'Mark task as done',
                 'Delete a task',
+                'List all pending tasks',
+                'List all done tasks',
                 'Exit'
             ]
         }
@@ -54,6 +65,18 @@ const mainMenu = async () => {
             await prepareDeleteTask();
             break;
 
+        case 'Update a task':
+            await prepareUpdateTask();
+            break;
+
+        case 'List all done tasks':
+            await prepareDoneTask();
+            break;
+
+        case 'List all pending tasks':
+            await prepareUndoneTask();
+            break;
+
         case 'Exit':
             console.log(chalk.bgGreen.white.bold(' SUCCESSFULLY EXITED! \n '));
             process.exit(0);
@@ -69,15 +92,21 @@ const displayMenu = () => {
     }
 
     const table = new Table({
-        head: [chalk.cyan('ID'), chalk.cyan('TASK'), chalk.cyan('STATUS')],
-        colWidths: [5, 40, 15]
+        head: [chalk.cyan('ID'), chalk.cyan('TASK'), chalk.cyan('DESCRIPTION'), chalk.cyan('STATUS')],
+        colWidths: [5, 40, 40, 15]
     })
 
     tasks.forEach(task => {
-        const status = task.completed ? chalk.green('Done') : chalk.red('Pendinig');
+        const status = task.completed ? chalk.green('Done') : chalk.red('Pending');
         const taskText = task.completed ? chalk.gray.strikethrough(task.task) : task.task;
-        table.push([task.id, taskText, status]);
-    })
+        const taskDesc = task.description
+            ? (task.completed ? chalk.gray.strikethrough(task.description) : task.description)
+            : chalk.gray('-');
+
+        table.push([task.id, taskText, taskDesc, status]);
+    });
+
+
 
     console.log(`\n${table.toString()}\n`);
 
@@ -93,13 +122,62 @@ const prepareAddTask = async () => {
             message: 'Enter your Task: ',
             validate: input => input.trim().length > 0 ? true : 'Task cannot be empty!'
         }
-
     ])
 
-    addTask(task);
+    const { description } = await inquirer.prompt([
+        {
+            type: 'input',
+            name: 'description',
+            message: 'Brief description about your task: (optional)',
+        }
+    ])
+
+    addTask(task, description);
 
     console.log(chalk.green('Task added successfully! '))
 
+    setTimeout(mainMenu, 1000);
+}
+
+//update task function
+
+const prepareUpdateTask = async () => {
+    const tasks = getTasks();
+    if (tasks.length === 0) {
+        console.log(chalk.yellow('No pending task to update'));
+        setTimeout(mainMenu, 1000);
+        return;
+    }
+
+    const { selectedTask } = await inquirer.prompt([
+        {
+            type: 'select',
+            name: 'selectedTask',
+            message: 'select a task to update',
+            choices: tasks.map((task) => ({ name: task.task, value: task })),
+        },
+    ]);
+
+    const { task } = await inquirer.prompt([
+        {
+            type: 'input',
+            name: 'task',
+            message: 'Enter your Task: ',
+            validate: input => input.trim().length > 0 ? true : 'Task cannot be empty!'
+        }
+    ])
+
+    const { description } = await inquirer.prompt([
+        {
+            type: 'input',
+            name: 'description',
+            message: 'Brief description about your task: (optional)',
+            default: selectedTask.description ?? ' '
+        }
+    ]);
+
+    updateTask(selectedTask.id, task, description);
+    console.log(chalk.green('Task updated successfully!'));
     setTimeout(mainMenu, 1000);
 }
 
@@ -153,6 +231,70 @@ const prepareDeleteTask = async () => {
     setTimeout(mainMenu, 1000);
     return;
 }
+
+//list all done tasks
+
+const prepareDoneTask = async () => {
+    const tasks = getTasks().filter((task) => task.completed !== 0);
+
+    if (tasks.length === 0) {
+        console.log(chalk.yellow('No task is done yet!'));
+        setTimeout(mainMenu, 1000);
+        return;
+    }
+
+    const table = new Table({
+        head: [chalk.cyan('ID'), chalk.cyan('TASK'), chalk.cyan('DESCRIPTION'), chalk.cyan('STATUS')],
+        colWidths: [5, 40, 40, 15]
+    })
+
+    tasks.forEach(task => {
+        const status = task.completed ? chalk.green('Done') : chalk.red('Pending');
+        const taskText = task.completed ? chalk.gray.strikethrough(task.task) : task.task;
+        const taskDesc = task.description
+            ? (task.completed ? chalk.gray.strikethrough(task.description) : task.description)
+            : chalk.gray('-');
+
+        table.push([task.id, taskText, taskDesc, status]);
+    });
+
+
+
+    console.log(`\n${table.toString()}\n`);
+    setTimeout(mainMenu, 1000);
+}
+
+//list all pending tasks
+
+const prepareUndoneTask = async () => {
+    const tasks = getTasks().filter(task => task.completed === 0);
+    if (tasks.length === 0) {
+        console.log(chalk.yellow('No task is pending, you are all caught up!'));
+        setTimeout(mainMenu, 1000);
+        return;
+    }
+
+    const table = new Table({
+        head: [chalk.cyan('ID'), chalk.cyan('TASK'), chalk.cyan('DESCRIPTION'), chalk.cyan('STATUS')],
+        colWidths: [5, 40, 40, 15]
+    })
+
+    tasks.forEach(task => {
+        const status = task.completed ? chalk.green('Done') : chalk.red('Pending');
+        const taskText = task.completed ? chalk.gray.strikethrough(task.task) : task.task;
+        const taskDesc = task.description
+            ? (task.completed ? chalk.gray.strikethrough(task.description) : task.description)
+            : chalk.gray('-');
+
+        table.push([task.id, taskText, taskDesc, status]);
+    });
+
+
+
+    console.log(`\n${table.toString()}\n`);
+    setTimeout(mainMenu, 1000);
+}
+
 
 mainMenu();
 
