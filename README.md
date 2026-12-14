@@ -65,3 +65,8 @@ Use the **Up / Down arrow keys** to highlight an option and press **Enter** to s
 5. **List all done tasks**: Filter and display only tasks marked as `Done`.
 6. **List all pending tasks**: Filter and display only pending tasks that are yet to be done.
 7. **Exit**: Prints `SUCCESSFULLY EXITED!` and closes the program.
+
+## Project URL
+   ```bash
+   https://roadmap.sh/projects/task-tracker
+   ```
